@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Package and validate the financial-pdf-to-excel skill for Agensi and cross-agent distribution."""
 
 from __future__ import annotations
