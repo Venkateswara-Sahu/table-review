@@ -86,6 +86,36 @@ uv run --frozen python scripts/deploy_local.py --preload
 
 Open <http://127.0.0.1:8000> from the host to create your local workspace on first run, or manage additional local accounts with `python -m table_review.accounts.admin create|reset|revoke <username>`. See [docs/local-deployment.md](docs/local-deployment.md) and [docs/data-and-backups.md](docs/data-and-backups.md) for full operational details.
 
+## Agent Skill (`financial-pdf-to-excel`)
+
+Want to run Table Review's financial extraction, `Decimal` subtotal verification (`Σ`, `Σ≈`, `Σ!`), and formula-driven Excel export directly inside **Claude Code, Cursor, Codex, Antigravity, or Agensi.io** without starting Postgres or the web UI?
+
+This repository includes a standalone, 100% offline Agent Skill in [skills/financial-pdf-to-excel/](skills/financial-pdf-to-excel/SKILL.md) powered by three isolated single-file scripts (`extract_tables.py`, `audit_subtotals.py`, and `export_workbook.py`, each `< 20 KB`):
+
+- **Install locally (Claude Code / Cursor / Codex / Antigravity):** Copy `skills/financial-pdf-to-excel/` into your agent's skills directory (for example `.claude/skills/financial-pdf-to-excel/` or `~/.agents/skills/financial-pdf-to-excel/`).
+- **Run the 3-step pipeline directly:**
+
+```bash
+# 1. Scan & extract born-digital financial tables (auto-installs pypdfium2 via PEP 723 with uv)
+uv run skills/financial-pdf-to-excel/scripts/extract_tables.py scan report.pdf --out work/scan.json
+uv run skills/financial-pdf-to-excel/scripts/extract_tables.py extract report.pdf --pages 45-48 --out work/tables.json
+
+# 2. Audit vertical, grand, and horizontal cross-footing subtotals (pure Python stdlib)
+uv run skills/financial-pdf-to-excel/scripts/audit_subtotals.py work/tables.json --stitch --out work/audited.json --report work/audit.md
+
+# 3. Export formatted Excel workbook with live =SUM() formulas, Audit Summary & PDF Provenance
+uv run skills/financial-pdf-to-excel/scripts/export_workbook.py work/audited.json --out financial-statements.xlsx
+```
+
+*(Without `uv`, install `pip install pypdfium2 openpyxl pypdf` and run with `python` / `python3`.)*
+
+- **Package & validate an Agensi.io upload ZIP:**
+
+```bash
+python scripts/package_skill.py
+# Writes and validates output/financial-pdf-to-excel-agensi.zip
+```
+
 ## Configuration
 
 Copy `.env.example` to `.env` for local overrides (`.cache/dev.env` and `.cache/local.env` store auto-generated local database secrets; never commit them).
@@ -157,8 +187,9 @@ src/table_review/   API, domain services, financial normalization, extraction ba
 web/                React 19 / TypeScript spreadsheet desk & PDF discovery UI
 infra/              Docker Compose, Dockerfiles, Caddy HTTPS proxy & model manifests
 migrations/         Alembic PostgreSQL schema migrations
-scripts/            One-command local launcher, Docker deployment & OpenAPI/schema tools
-tests/              Domain, integration & acceptance test suites
+scripts/            One-command local launcher, Docker deployment, OpenAPI & skill packager
+skills/             Standalone cross-agent financial-pdf-to-excel Agent Skill (Agensi / Claude / Cursor / Codex / Antigravity)
+tests/              Domain, integration, acceptance & Agent Skill test suites
 evaluation/         Frozen extraction benchmark harness and scores
 docs/               Deployment, backup/restore & OpenAPI contract docs
 ```
